@@ -1,0 +1,56 @@
+{
+    "name": "kwarcek/furgonetka-api",
+    "description": "A PHP library",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [],
+    "homepage": "https://github.com/kwarcek/furgonetka-api",
+    "support": {
+        "issues": "https://github.com/kwarcek/furgonetka-api/issues",
+        "source": "https://github.com/kwarcek/furgonetka-api"
+    },
+    "authors": [
+        {
+            "name": "kwarcek",
+            "email": "ecollatio@gmail.com",
+            "homepage": "https://github.com/kwarcek",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.4"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5 || ^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Kwarcek\\FurgonetkaApi\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kwarcek\\FurgonetkaApi\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "test:coverage": "phpunit --coverage-text",
+        "analyse": "phpstan analyse --memory-limit=512M",
+        "format": "pint",
+        "format:test": "pint --test",
+        "check": [
+            "@format:test",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "sort-packages": true,
+        "preferred-install": "dist",
+        "optimize-autoloader": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
