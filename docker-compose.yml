@@ -1,0 +1,13 @@
+services:
+  php:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /app
+    volumes:
+      - .:/app
+    env_file:
+      - path: .env.sandbox
+        required: false
+    environment:
+      COMPOSER_ALLOW_SUPERUSER: "1"

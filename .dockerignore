@@ -1,0 +1,10 @@
+.git
+.github
+.idea
+.phpunit.cache
+.phpstan.cache
+.rector_cache
+coverage
+docs/*/source
+vendor
+.php-cs-fixer.cache

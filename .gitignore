@@ -1,0 +1,16 @@
+/.idea/
+/vendor/
+/coverage/
+coverage.xml
+/examples/*.pdf
+/.phpunit.cache/
+/.phpstan.cache/
+/.rector_cache/
+.php-cs-fixer.cache
+phpunit.xml
+phpstan.neon
+.php-cs-fixer.php
+composer.lock
+.env.sandbox
+.env.sandbox.local
+.env
