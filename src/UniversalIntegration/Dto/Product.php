@@ -6,6 +6,7 @@ namespace Kwarcek\FurgonetkaApi\UniversalIntegration\Dto;
 
 use InvalidArgumentException;
 use JsonSerializable;
+use Kwarcek\FurgonetkaApi\Dto\Internal\PayloadCast;
 
 final readonly class Product implements JsonSerializable
 {
@@ -55,17 +56,17 @@ final readonly class Product implements JsonSerializable
             name: $data['name'],
             priceGross: (float) $data['priceGross'],
             quantity: (float) $data['quantity'],
-            priceNet: self::optFloat($data, 'priceNet'),
-            vat: isset($data['vat']) && is_int($data['vat']) ? $data['vat'] : null,
-            taxRate: self::optFloat($data, 'taxRate'),
-            weight: self::optFloat($data, 'weight'),
-            width: isset($data['width']) && is_int($data['width']) ? $data['width'] : null,
-            height: isset($data['height']) && is_int($data['height']) ? $data['height'] : null,
-            depth: isset($data['depth']) && is_int($data['depth']) ? $data['depth'] : null,
-            sku: isset($data['sku']) && is_string($data['sku']) ? $data['sku'] : null,
-            gtin: isset($data['gtin']) && is_string($data['gtin']) ? $data['gtin'] : null,
-            imageUrl: isset($data['imageUrl']) && is_string($data['imageUrl']) ? $data['imageUrl'] : null,
-            unit: isset($data['unit']) && is_string($data['unit']) ? $data['unit'] : null,
+            priceNet: PayloadCast::floatOrNull($data['priceNet'] ?? null),
+            vat: PayloadCast::intOrNull($data['vat'] ?? null),
+            taxRate: PayloadCast::floatOrNull($data['taxRate'] ?? null),
+            weight: PayloadCast::floatOrNull($data['weight'] ?? null),
+            width: PayloadCast::intOrNull($data['width'] ?? null),
+            height: PayloadCast::intOrNull($data['height'] ?? null),
+            depth: PayloadCast::intOrNull($data['depth'] ?? null),
+            sku: PayloadCast::stringOrNull($data['sku'] ?? null),
+            gtin: PayloadCast::stringOrNull($data['gtin'] ?? null),
+            imageUrl: PayloadCast::stringOrNull($data['imageUrl'] ?? null),
+            unit: PayloadCast::stringOrNull($data['unit'] ?? null),
         );
     }
 
@@ -105,16 +106,6 @@ final readonly class Product implements JsonSerializable
     public function jsonSerialize(): array
     {
         return $this->toArray();
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     */
-    private static function optFloat(array $data, string $key): ?float
-    {
-        return isset($data[$key]) && (is_float($data[$key]) || is_int($data[$key]))
-            ? (float) $data[$key]
-            : null;
     }
 
     private function readDeprecatedVat(): ?int

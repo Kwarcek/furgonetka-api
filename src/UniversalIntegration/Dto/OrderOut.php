@@ -6,6 +6,7 @@ namespace Kwarcek\FurgonetkaApi\UniversalIntegration\Dto;
 
 use InvalidArgumentException;
 use JsonSerializable;
+use Kwarcek\FurgonetkaApi\Dto\Internal\PayloadCast;
 use Kwarcek\FurgonetkaApi\Enum\UniversalCourierService;
 
 final readonly class OrderOut implements JsonSerializable
@@ -98,37 +99,19 @@ final readonly class OrderOut implements JsonSerializable
             sourceClientId: isset($data['sourceClientId']) && is_int($data['sourceClientId'])
                 ? $data['sourceClientId']
                 : null,
-            sourceDatetimeChange: self::optString($data, 'sourceDatetimeChange'),
+            sourceDatetimeChange: PayloadCast::stringOrNull($data['sourceDatetimeChange'] ?? null),
             service: $service,
-            serviceDescription: self::optString($data, 'serviceDescription'),
-            status: self::optString($data, 'status'),
-            shippingCost: self::optFloat($data, 'shippingCost'),
-            shippingMethodId: self::optString($data, 'shippingMethodId'),
-            shippingTaxRate: self::optFloat($data, 'shippingTaxRate'),
-            totalWeight: self::optFloat($data, 'totalWeight'),
-            point: self::optString($data, 'point'),
-            comment: self::optString($data, 'comment'),
+            serviceDescription: PayloadCast::stringOrNull($data['serviceDescription'] ?? null),
+            status: PayloadCast::stringOrNull($data['status'] ?? null),
+            shippingCost: PayloadCast::floatOrNull($data['shippingCost'] ?? null),
+            shippingMethodId: PayloadCast::stringOrNull($data['shippingMethodId'] ?? null),
+            shippingTaxRate: PayloadCast::floatOrNull($data['shippingTaxRate'] ?? null),
+            totalWeight: PayloadCast::floatOrNull($data['totalWeight'] ?? null),
+            point: PayloadCast::stringOrNull($data['point'] ?? null),
+            comment: PayloadCast::stringOrNull($data['comment'] ?? null),
             invoiceAddress: $invoiceAddrArr !== null ? InvoiceAddress::fromArray($invoiceAddrArr) : null,
-            paymentDatetime: self::optString($data, 'paymentDatetime'),
+            paymentDatetime: PayloadCast::stringOrNull($data['paymentDatetime'] ?? null),
         );
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     */
-    private static function optString(array $data, string $key): ?string
-    {
-        return isset($data[$key]) && is_string($data[$key]) ? $data[$key] : null;
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     */
-    private static function optFloat(array $data, string $key): ?float
-    {
-        return isset($data[$key]) && (is_float($data[$key]) || is_int($data[$key]))
-            ? (float) $data[$key]
-            : null;
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Kwarcek\FurgonetkaApi\Dto\Package;
 
 use InvalidArgumentException;
 use JsonSerializable;
+use Kwarcek\FurgonetkaApi\Dto\Internal\PayloadCast;
 use Kwarcek\FurgonetkaApi\Enum\PackageType;
 
 final readonly class UpdatePackageRequest implements JsonSerializable
@@ -44,7 +45,7 @@ final readonly class UpdatePackageRequest implements JsonSerializable
     /**
      * @param array<string, mixed> $data
      */
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data, bool $requireAddressFields = true): self
     {
         $parcels = null;
         if (isset($data['parcels']) && is_array($data['parcels'])) {
@@ -66,28 +67,26 @@ final readonly class UpdatePackageRequest implements JsonSerializable
         }
 
         return new self(
-            serviceId: isset($data['service_id']) && is_int($data['service_id']) ? $data['service_id'] : null,
+            serviceId: PayloadCast::intOrNull($data['service_id'] ?? null),
             pickup: isset($data['pickup']) && is_array($data['pickup'])
-                ? PackageAddress::fromArray(self::asStringKeyedArray($data['pickup']))
+                ? PackageAddress::fromArray(PayloadCast::asStringKeyedArray($data['pickup']), $requireAddressFields)
                 : null,
             receiver: isset($data['receiver']) && is_array($data['receiver'])
-                ? PackageAddress::fromArray(self::asStringKeyedArray($data['receiver']))
+                ? PackageAddress::fromArray(PayloadCast::asStringKeyedArray($data['receiver']), $requireAddressFields)
                 : null,
             parcels: $parcels,
             sender: isset($data['sender']) && is_array($data['sender'])
-                ? PackageAddress::fromArray(self::asStringKeyedArray($data['sender']))
+                ? PackageAddress::fromArray(PayloadCast::asStringKeyedArray($data['sender']), $requireAddressFields)
                 : null,
-            duty: self::arrayValue($data['duty'] ?? null),
-            payer: self::arrayValue($data['payer'] ?? null),
-            userReferenceNumber: isset($data['user_reference_number']) && is_string($data['user_reference_number'])
-                ? $data['user_reference_number']
-                : null,
-            filesUuids: self::stringList($data['files_uuids'] ?? null),
-            photos: self::stringList($data['photos'] ?? null),
-            auction: self::arrayValue($data['auction'] ?? null),
-            tires: self::arrayList($data['tires'] ?? null),
+            duty: PayloadCast::arrayOrNull($data['duty'] ?? null),
+            payer: PayloadCast::arrayOrNull($data['payer'] ?? null),
+            userReferenceNumber: PayloadCast::stringOrNull($data['user_reference_number'] ?? null),
+            filesUuids: PayloadCast::stringList($data['files_uuids'] ?? null),
+            photos: PayloadCast::stringList($data['photos'] ?? null),
+            auction: PayloadCast::arrayOrNull($data['auction'] ?? null),
+            tires: PayloadCast::arrayList($data['tires'] ?? null),
             type: $type,
-            additionalServices: self::arrayValue($data['additional_services'] ?? null),
+            additionalServices: PayloadCast::arrayOrNull($data['additional_services'] ?? null),
         );
     }
 
@@ -122,67 +121,5 @@ final readonly class UpdatePackageRequest implements JsonSerializable
     public function jsonSerialize(): array
     {
         return $this->toArray();
-    }
-
-    /**
-     * @param array<int|string, mixed> $value
-     * @return array<string, mixed>
-     */
-    private static function asStringKeyedArray(array $value): array
-    {
-        /** @var array<string, mixed> $value */
-        return $value;
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private static function arrayValue(mixed $value): ?array
-    {
-        if (!is_array($value)) {
-            return null;
-        }
-
-        /** @var array<string, mixed> $value */
-        return $value;
-    }
-
-    /**
-     * @return list<string>|null
-     */
-    private static function stringList(mixed $value): ?array
-    {
-        if (!is_array($value)) {
-            return null;
-        }
-
-        $list = [];
-        foreach ($value as $item) {
-            if (is_string($item)) {
-                $list[] = $item;
-            }
-        }
-
-        return $list === [] ? null : $list;
-    }
-
-    /**
-     * @return list<array<string, mixed>>|null
-     */
-    private static function arrayList(mixed $value): ?array
-    {
-        if (!is_array($value)) {
-            return null;
-        }
-
-        $list = [];
-        foreach ($value as $item) {
-            if (is_array($item)) {
-                /** @var array<string, mixed> $item */
-                $list[] = $item;
-            }
-        }
-
-        return $list === [] ? null : $list;
     }
 }

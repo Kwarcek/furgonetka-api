@@ -6,16 +6,17 @@ namespace Kwarcek\FurgonetkaApi\Dto\Package;
 
 use InvalidArgumentException;
 use JsonSerializable;
+use Kwarcek\FurgonetkaApi\Dto\Internal\PayloadCast;
 
 final readonly class CalculatePriceRequest implements JsonSerializable
 {
     /**
-     * @param array<string, mixed>|CreatePackageRequest $package
+     * @param array<string, mixed>|CreatePackageRequest|UpdatePackageRequest $package
      * @param list<string>|null $services carrier codes (`ServicesParams.service`)
      * @param list<int>|null $serviceIds configured service ids (`ServicesParams.service_id`)
      */
     public function __construct(
-        public array|CreatePackageRequest $package,
+        public array|CreatePackageRequest|UpdatePackageRequest $package,
         public ?array $services = null,
         public ?array $serviceIds = null,
     ) {
@@ -37,9 +38,11 @@ final readonly class CalculatePriceRequest implements JsonSerializable
         $services = isset($data['services']) && is_array($data['services']) ? $data['services'] : [];
 
         return new self(
-            package: CreatePackageRequest::fromArray($package),
-            services: self::stringList($services['service'] ?? null),
-            serviceIds: self::intList($services['service_id'] ?? null),
+            package: isset($package['service_id']) && is_int($package['service_id'])
+                ? CreatePackageRequest::fromArray($package)
+                : UpdatePackageRequest::fromArray($package, requireAddressFields: false),
+            services: PayloadCast::stringList($services['service'] ?? null),
+            serviceIds: PayloadCast::intList($services['service_id'] ?? null),
         );
     }
 
@@ -53,10 +56,10 @@ final readonly class CalculatePriceRequest implements JsonSerializable
             'service_id' => $this->serviceIds,
         ], static fn (mixed $value): bool => $value !== null);
 
+        $isDto = $this->package instanceof CreatePackageRequest || $this->package instanceof UpdatePackageRequest;
+
         return array_filter([
-            'package' => $this->package instanceof CreatePackageRequest
-                ? $this->package->toArray()
-                : $this->package,
+            'package' => $isDto ? $this->package->toArray() : $this->package,
             'services' => $services === [] ? null : $services,
         ], static fn (mixed $value): bool => $value !== null);
     }
@@ -67,43 +70,5 @@ final readonly class CalculatePriceRequest implements JsonSerializable
     public function jsonSerialize(): array
     {
         return $this->toArray();
-    }
-
-    /**
-     * @return list<string>|null
-     */
-    private static function stringList(mixed $value): ?array
-    {
-        if (!is_array($value)) {
-            return null;
-        }
-
-        $list = [];
-        foreach ($value as $item) {
-            if (is_string($item)) {
-                $list[] = $item;
-            }
-        }
-
-        return $list === [] ? null : $list;
-    }
-
-    /**
-     * @return list<int>|null
-     */
-    private static function intList(mixed $value): ?array
-    {
-        if (!is_array($value)) {
-            return null;
-        }
-
-        $list = [];
-        foreach ($value as $item) {
-            if (is_int($item)) {
-                $list[] = $item;
-            }
-        }
-
-        return $list === [] ? null : $list;
     }
 }

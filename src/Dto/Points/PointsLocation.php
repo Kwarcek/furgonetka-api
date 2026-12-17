@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kwarcek\FurgonetkaApi\Dto\Points;
 
 use JsonSerializable;
+use Kwarcek\FurgonetkaApi\Dto\Internal\PayloadCast;
 
 final readonly class PointsLocation implements JsonSerializable
 {
@@ -26,18 +27,13 @@ final readonly class PointsLocation implements JsonSerializable
     {
         return new self(
             coordinates: isset($data['coordinates']) && is_array($data['coordinates'])
-                ? Coordinates::fromArray(self::asStringKeyedArray($data['coordinates']))
+                ? Coordinates::fromArray(PayloadCast::asStringKeyedArray($data['coordinates']))
                 : null,
-            searchPhrase: isset($data['search_phrase']) && is_string($data['search_phrase'])
-                ? $data['search_phrase']
-                : null,
+            searchPhrase: PayloadCast::stringOrNull($data['search_phrase'] ?? null),
             address: isset($data['address']) && is_array($data['address'])
-                ? self::asStringKeyedArray($data['address'])
+                ? PayloadCast::asStringKeyedArray($data['address'])
                 : null,
-            pointsMaxDistance: isset($data['points_max_distance'])
-                && (is_float($data['points_max_distance']) || is_int($data['points_max_distance']))
-                ? (float) $data['points_max_distance']
-                : null,
+            pointsMaxDistance: PayloadCast::floatOrNull($data['points_max_distance'] ?? null),
         );
     }
 
@@ -60,15 +56,5 @@ final readonly class PointsLocation implements JsonSerializable
     public function jsonSerialize(): array
     {
         return $this->toArray();
-    }
-
-    /**
-     * @param array<int|string, mixed> $value
-     * @return array<string, mixed>
-     */
-    private static function asStringKeyedArray(array $value): array
-    {
-        /** @var array<string, mixed> $value */
-        return $value;
     }
 }

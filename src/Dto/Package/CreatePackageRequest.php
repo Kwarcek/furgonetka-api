@@ -6,6 +6,7 @@ namespace Kwarcek\FurgonetkaApi\Dto\Package;
 
 use InvalidArgumentException;
 use JsonSerializable;
+use Kwarcek\FurgonetkaApi\Dto\Internal\PayloadCast;
 use Kwarcek\FurgonetkaApi\Enum\PackageType;
 
 final readonly class CreatePackageRequest implements JsonSerializable
@@ -88,19 +89,17 @@ final readonly class CreatePackageRequest implements JsonSerializable
             receiver: PackageAddress::fromArray($receiver),
             parcels: $parcels,
             sender: isset($data['sender']) && is_array($data['sender'])
-                ? PackageAddress::fromArray(self::asStringKeyedArray($data['sender']))
+                ? PackageAddress::fromArray(PayloadCast::asStringKeyedArray($data['sender']))
                 : null,
-            duty: self::arrayValue($data['duty'] ?? null),
-            payer: self::arrayValue($data['payer'] ?? null),
-            userReferenceNumber: isset($data['user_reference_number']) && is_string($data['user_reference_number'])
-                ? $data['user_reference_number']
-                : null,
-            filesUuids: self::stringList($data['files_uuids'] ?? null),
-            photos: self::stringList($data['photos'] ?? null),
-            auction: self::arrayValue($data['auction'] ?? null),
-            tires: self::arrayList($data['tires'] ?? null),
+            duty: PayloadCast::arrayOrNull($data['duty'] ?? null),
+            payer: PayloadCast::arrayOrNull($data['payer'] ?? null),
+            userReferenceNumber: PayloadCast::stringOrNull($data['user_reference_number'] ?? null),
+            filesUuids: PayloadCast::stringList($data['files_uuids'] ?? null),
+            photos: PayloadCast::stringList($data['photos'] ?? null),
+            auction: PayloadCast::arrayOrNull($data['auction'] ?? null),
+            tires: PayloadCast::arrayList($data['tires'] ?? null),
             type: $type,
-            additionalServices: self::arrayValue($data['additional_services'] ?? null),
+            additionalServices: PayloadCast::arrayOrNull($data['additional_services'] ?? null),
         );
     }
 
@@ -133,67 +132,5 @@ final readonly class CreatePackageRequest implements JsonSerializable
     public function jsonSerialize(): array
     {
         return $this->toArray();
-    }
-
-    /**
-     * @param array<int|string, mixed> $value
-     * @return array<string, mixed>
-     */
-    private static function asStringKeyedArray(array $value): array
-    {
-        /** @var array<string, mixed> $value */
-        return $value;
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private static function arrayValue(mixed $value): ?array
-    {
-        if (!is_array($value)) {
-            return null;
-        }
-
-        /** @var array<string, mixed> $value */
-        return $value;
-    }
-
-    /**
-     * @return list<string>|null
-     */
-    private static function stringList(mixed $value): ?array
-    {
-        if (!is_array($value)) {
-            return null;
-        }
-
-        $list = [];
-        foreach ($value as $item) {
-            if (is_string($item)) {
-                $list[] = $item;
-            }
-        }
-
-        return $list === [] ? null : $list;
-    }
-
-    /**
-     * @return list<array<string, mixed>>|null
-     */
-    private static function arrayList(mixed $value): ?array
-    {
-        if (!is_array($value)) {
-            return null;
-        }
-
-        $list = [];
-        foreach ($value as $item) {
-            if (is_array($item)) {
-                /** @var array<string, mixed> $item */
-                $list[] = $item;
-            }
-        }
-
-        return $list === [] ? null : $list;
     }
 }

@@ -6,6 +6,7 @@ namespace Kwarcek\FurgonetkaApi\Dto\Package;
 
 use InvalidArgumentException;
 use JsonSerializable;
+use Kwarcek\FurgonetkaApi\Dto\Internal\PayloadCast;
 
 final readonly class OrderCommandRequest implements JsonSerializable
 {
@@ -48,14 +49,10 @@ final readonly class OrderCommandRequest implements JsonSerializable
         return new self(
             packages: $packages,
             label: isset($data['label']) && is_array($data['label'])
-                ? LabelOptions::fromArray(self::asStringKeyedArray($data['label']))
+                ? LabelOptions::fromArray(PayloadCast::asStringKeyedArray($data['label']))
                 : null,
-            onlyOrderPickup: isset($data['only_order_pickup']) && is_bool($data['only_order_pickup'])
-                ? $data['only_order_pickup']
-                : null,
-            skipEmailSend: isset($data['skip_email_send']) && is_bool($data['skip_email_send'])
-                ? $data['skip_email_send']
-                : null,
+            onlyOrderPickup: PayloadCast::boolOrNull($data['only_order_pickup'] ?? null),
+            skipEmailSend: PayloadCast::boolOrNull($data['skip_email_send'] ?? null),
         );
     }
 
@@ -81,15 +78,5 @@ final readonly class OrderCommandRequest implements JsonSerializable
     public function jsonSerialize(): array
     {
         return $this->toArray();
-    }
-
-    /**
-     * @param array<int|string, mixed> $value
-     * @return array<string, mixed>
-     */
-    private static function asStringKeyedArray(array $value): array
-    {
-        /** @var array<string, mixed> $value */
-        return $value;
     }
 }

@@ -6,13 +6,14 @@ namespace Kwarcek\FurgonetkaApi\Dto\Package;
 
 use InvalidArgumentException;
 use JsonSerializable;
+use Kwarcek\FurgonetkaApi\Dto\Internal\PayloadCast;
 
 final readonly class PackageAddress implements JsonSerializable
 {
     public function __construct(
-        public string $street,
-        public string $postcode,
-        public string $city,
+        public ?string $street = null,
+        public ?string $postcode = null,
+        public ?string $city = null,
         public ?string $name = null,
         public ?string $company = null,
         public ?string $countryCode = null,
@@ -26,36 +27,30 @@ final readonly class PackageAddress implements JsonSerializable
     /**
      * @param array<string, mixed> $data
      */
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data, bool $requireAddressFields = true): self
     {
-        foreach (['street', 'postcode', 'city'] as $required) {
-            if (!isset($data[$required]) || !is_string($data[$required])) {
-                throw new InvalidArgumentException(
-                    "Missing or invalid required PackageAddress field '{$required}'.",
-                );
+        $hasPoint = isset($data['point']) && is_string($data['point']) && $data['point'] !== '';
+        if ($requireAddressFields && !$hasPoint) {
+            foreach (['street', 'postcode', 'city'] as $required) {
+                if (!isset($data[$required]) || !is_string($data[$required])) {
+                    throw new InvalidArgumentException(
+                        "Missing or invalid required PackageAddress field '{$required}'.",
+                    );
+                }
             }
         }
 
-        /** @var string $street */
-        $street = $data['street'];
-        /** @var string $postcode */
-        $postcode = $data['postcode'];
-        /** @var string $city */
-        $city = $data['city'];
-
         return new self(
-            street: $street,
-            postcode: $postcode,
-            city: $city,
-            name: isset($data['name']) && is_string($data['name']) ? $data['name'] : null,
-            company: isset($data['company']) && is_string($data['company']) ? $data['company'] : null,
-            countryCode: isset($data['country_code']) && is_string($data['country_code'])
-                ? $data['country_code']
-                : null,
-            county: isset($data['county']) && is_string($data['county']) ? $data['county'] : null,
-            email: isset($data['email']) && is_string($data['email']) ? $data['email'] : null,
-            phone: isset($data['phone']) && is_string($data['phone']) ? $data['phone'] : null,
-            point: isset($data['point']) && is_string($data['point']) ? $data['point'] : null,
+            street: PayloadCast::stringOrNull($data['street'] ?? null),
+            postcode: PayloadCast::stringOrNull($data['postcode'] ?? null),
+            city: PayloadCast::stringOrNull($data['city'] ?? null),
+            name: PayloadCast::stringOrNull($data['name'] ?? null),
+            company: PayloadCast::stringOrNull($data['company'] ?? null),
+            countryCode: PayloadCast::stringOrNull($data['country_code'] ?? null),
+            county: PayloadCast::stringOrNull($data['county'] ?? null),
+            email: PayloadCast::stringOrNull($data['email'] ?? null),
+            phone: PayloadCast::stringOrNull($data['phone'] ?? null),
+            point: PayloadCast::stringOrNull($data['point'] ?? null),
         );
     }
 
