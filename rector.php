@@ -8,6 +8,7 @@ return RectorConfig::configure()
     ->withPaths([
         __DIR__ . '/src',
         __DIR__ . '/tests',
+        __DIR__ . '/examples',
     ])
     ->withCache(__DIR__ . '/.rector_cache')
     ->withPhpSets(php84: true)
