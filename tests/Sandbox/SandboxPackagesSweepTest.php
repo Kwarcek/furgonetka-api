@@ -38,7 +38,7 @@ final class SandboxPackagesSweepTest extends SandboxTestCase
             ['DELETE /revalidate-command/{uuid}', fn (): ApiResponse => $client->packages()->cancelRevalidateCommand($this->generateUuidV4())],
             ['GET /packages/duty/hs-codes-autocomplete-command/{uuid}', fn (): ApiResponse => $client->packages()->getHsCodesAutocompleteCommand($this->generateUuidV4())],
             ['PUT /packages/duty/hs-codes-autocomplete-command/{uuid}', fn (): ApiResponse => $client->packages()->putHsCodesAutocompleteCommand($this->generateUuidV4(), ['service' => 'meest'])],
-            ['PUT /packages/return/{uuid}', fn (): ApiResponse => $client->packages()->returnPackageCommand($this->generateUuidV4(), ['package_id' => 999999999])],
+            ['PUT /packages/return/{uuid}', fn (): ApiResponse => $client->packages()->returnPackageCommand($this->generateUuidV4(), ['packageId' => '999999999'])],
         ];
         foreach ($probes as [$label, $call]) {
             $this->probeEndpoint($label, $call);
@@ -53,16 +53,16 @@ final class SandboxPackagesSweepTest extends SandboxTestCase
         $probes = [
             ['POST /packages/add-to-tracking', static fn (): ApiResponse => $client->packages()->addPackageToTracking([])],
             ['PUT /packages/edit-tracked-package/{package_id}', static fn (): ApiResponse => $client->packages()->editTrackedPackage(999999999, [])],
-            ['POST /packages/mark-as-cancelled', static fn (): ApiResponse => $client->packages()->markAsCancelled(['packages_ids' => [999999999]])],
-            ['PUT /packages/file/import', fn (): ApiResponse => $client->packages()->importPackagesFromFile(['file_uuid' => $this->generateUuidV4()])],
-            ['DELETE /packages/file/import', static fn (): ApiResponse => $client->packages()->deleteFileImportErrors(['ids' => [999999999]])],
-            ['POST /packages/protocol', static fn (): ApiResponse => $client->packages()->generateProtocol(['packages_ids' => [999999999]])],
-            ['POST /packages/send-email', static fn (): ApiResponse => $client->packages()->sendEmail(['packages_ids' => [999999999]])],
-            ['POST /packages/readdressing/calculate-price', static fn (): ApiResponse => $client->packages()->calculateReaddressingPrice(['package_id' => 999999999])],
-            ['POST /packages/return/calculate-price', static fn (): ApiResponse => $client->packages()->calculateReturnPrice(['package_id' => 999999999])],
+            ['POST /packages/mark-as-cancelled', static fn (): ApiResponse => $client->packages()->markAsCancelled(['packages' => [['id' => '999999999']]])],
+            ['PUT /packages/file/import', fn (): ApiResponse => $client->packages()->importPackagesFromFile(['files_uuids' => [$this->generateUuidV4()]])],
+            ['DELETE /packages/file/import', static fn (): ApiResponse => $client->packages()->deleteFileImportErrors(['rows_ids' => [999999999]])],
+            ['POST /packages/protocol', static fn (): ApiResponse => $client->packages()->generateProtocol(['packages' => [['id' => '999999999']]])],
+            ['POST /packages/send-email', static fn (): ApiResponse => $client->packages()->sendEmail(['packages' => [['id' => '999999999']]])],
+            ['POST /packages/readdressing/calculate-price', static fn (): ApiResponse => $client->packages()->calculateReaddressingPrice(['packageId' => '999999999'])],
+            ['POST /packages/return/calculate-price', static fn (): ApiResponse => $client->packages()->calculateReturnPrice(['packageId' => 999999999])],
             ['POST /packages/send-to-me-link', static fn (): ApiResponse => $client->packages()->createSendToMeLink([])],
             ['GET /packages/send-to-me-link/qr/{sendToMeData}', static fn (): ApiResponse => $client->packages()->getSendToMeQrCode('sandbox-probe')],
-            ['PUT /packages/tracking/simulate', static fn (): ApiResponse => $client->packages()->simulateTracking(['package_id' => 999999999])],
+            ['PUT /packages/tracking/simulate', static fn (): ApiResponse => $client->packages()->simulateTracking(['packages_id' => 999999999, 'tracking_state' => 'delivered'])],
             ['GET /packages/{package_id}/label', static fn (): ApiResponse => $client->packages()->getLabel(999999999, LabelPageFormat::A6)],
             ['GET /packages/{package_id}/tracking', static fn (): ApiResponse => $client->packages()->getTracking(999999999)],
             ['GET /cancel-command/{uuid}', fn (): ApiResponse => $client->packages()->getCancelCommand($this->generateUuidV4())],

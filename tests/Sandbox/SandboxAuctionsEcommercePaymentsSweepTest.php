@@ -14,7 +14,7 @@ final class SandboxAuctionsEcommercePaymentsSweepTest extends SandboxTestCase
 
         /** @var list<array{0: string, 1: callable(): ApiResponse}> $probes */
         $probes = [
-            ['POST auction discussion entry', static fn (): ApiResponse => $client->auctions()->addDiscussionEntry(999999999, 999999999, ['message' => 'sandbox probe'])],
+            ['POST auction discussion entry', static fn (): ApiResponse => $client->auctions()->addDiscussionEntry(999999999, 999999999, ['comment' => 'sandbox probe'])],
             ['GET auction discussion', static fn (): ApiResponse => $client->auctions()->getDiscussion(999999999, 999999999)],
             ['POST auctions extend', static fn (): ApiResponse => $client->auctions()->extendAuction(999999999)],
             ['PUT auctions offer decision', static fn (): ApiResponse => $client->auctions()->decideOffer(999999999, [])],
@@ -32,7 +32,7 @@ final class SandboxAuctionsEcommercePaymentsSweepTest extends SandboxTestCase
         /** @var list<array{0: string, 1: callable(): ApiResponse}> $probes */
         $probes = [
             ['POST ecommerce/map/clients', static fn (): ApiResponse => $client->ecommerceMap()->registerClient([])],
-            ['PATCH ecommerce/map/clients/{uuid}', fn (): ApiResponse => $client->ecommerceMap()->updateClientDomains($this->generateUuidV4(), ['domains' => ['sandbox-probe.example']])],
+            ['PATCH ecommerce/map/clients/{uuid}', fn (): ApiResponse => $client->ecommerceMap()->updateClientDomains($this->generateUuidV4(), ['urls' => ['sandbox-probe.example']])],
             ['POST regenerate-key', fn (): ApiResponse => $client->ecommerceMap()->regenerateClientKey($this->generateUuidV4())],
         ];
         foreach ($probes as [$label, $call]) {
@@ -57,11 +57,16 @@ final class SandboxAuctionsEcommercePaymentsSweepTest extends SandboxTestCase
 
     public function testPartnerRegisterCommandProbe(): void
     {
-        $client = $this->requireUserClient();
+        $client = $this->credentials()->hasOAuthClientCredentials()
+            ? $this->requireApplicationClient()
+            : $this->requireUserClient();
 
         $this->probeEndpoint(
             'PUT /account/register/{partner}/{uuid}',
-            fn (): ApiResponse => $client->partner()->registerPartnerCommand('sandbox', $this->generateUuidV4(), []),
+            fn (): ApiResponse => $client->partner()->registerPartnerCommand('sandbox', $this->generateUuidV4(), [
+                'email' => 'sandbox+nodata@example.com',
+                'identifier' => 'sandbox-probe',
+            ]),
         );
     }
 }

@@ -6,9 +6,11 @@ namespace Kwarcek\FurgonetkaApi\Tests\Sandbox;
 
 use Kwarcek\FurgonetkaApi\Enum\AuctionOpinionType;
 use Kwarcek\FurgonetkaApi\Exception\ApiException;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 
 final class SandboxSpecializedResourcesTest extends SandboxTestCase
 {
+    #[IgnoreDeprecations]
     public function testCarriersAgreementsInspectionAndCommandStatusContract(): void
     {
         $client = $this->requireUserClient();
@@ -18,20 +20,22 @@ final class SandboxSpecializedResourcesTest extends SandboxTestCase
         $agreementsData = $agreementsRes->toArray();
 
         /** @var list<mixed> $agreements */
-        $agreements = isset($agreementsData['agreements']) && is_array($agreementsData['agreements'])
-            ? array_values($agreementsData['agreements'])
-            : (array_is_list($agreementsData) ? $agreementsData : []);
+        $agreements = isset($agreementsData['services_agreements']) && is_array($agreementsData['services_agreements'])
+            ? array_values($agreementsData['services_agreements'])
+            : (isset($agreementsData['agreements']) && is_array($agreementsData['agreements'])
+                ? array_values($agreementsData['agreements'])
+                : (array_is_list($agreementsData) ? $agreementsData : []));
 
         foreach ($agreements as $agreement) {
-            if (!is_array($agreement) || !isset($agreement['id'], $agreement['service'])) {
+            if (!is_array($agreement) || !isset($agreement['service']) || !is_string($agreement['service'])) {
                 continue;
             }
-            if ((!is_int($agreement['id']) && !is_string($agreement['id'])) || !is_string($agreement['service'])) {
+            $id = $agreement['service_id'] ?? $agreement['agreement_id'] ?? $agreement['id'] ?? null;
+            if (!is_int($id) && !is_string($id)) {
                 continue;
             }
 
-            $id = $agreement['id'];
-            $carrier = (string) $agreement['service'];
+            $carrier = $agreement['service'];
 
             $details = match ($carrier) {
                 'dpd' => $client->carriers()->getDpdAgreement($id),
@@ -43,6 +47,8 @@ final class SandboxSpecializedResourcesTest extends SandboxTestCase
                 'poczta' => $client->carriers()->getPocztaAgreement($id),
                 'fedex' => $client->carriers()->getFedexAgreement($id),
                 'ambroexpress' => $client->carriers()->getAmbroExpressAgreement($id),
+                'spx' => $client->carriers()->getSpxAgreement($id),
+                'swiatprzesylek' => $client->carriers()->getSwiatPrzesylekAgreement($id),
                 'allegro' => $client->carriers()->getWzaAgreement($id),
                 default => null,
             };
@@ -113,7 +119,7 @@ final class SandboxSpecializedResourcesTest extends SandboxTestCase
         }
 
         try {
-            $inv = $client->pudo()->listInventory(['target' => 'all']);
+            $inv = $client->pudo()->listInventory(['filters' => ['target' => 'all']]);
             self::assertSame(200, $inv->statusCode);
         } catch (ApiException $e) {
             self::assertContains($e->statusCode, [400, 401, 403, 404]);
@@ -154,8 +160,13 @@ final class SandboxSpecializedResourcesTest extends SandboxTestCase
             : $data;
 
         foreach ($items as $item) {
-            if (is_array($item) && isset($item['id']) && is_int($item['id'])) {
-                return $item['id'];
+            if (!is_array($item)) {
+                continue;
+            }
+            foreach (['company_id', 'id'] as $key) {
+                if (isset($item[$key]) && is_int($item[$key])) {
+                    return $item[$key];
+                }
             }
         }
 

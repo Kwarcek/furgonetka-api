@@ -12,15 +12,18 @@ final class SandboxAccountSweepTest extends SandboxTestCase
     public function testSettingsAndCompanyWriteEndpointsProbe(): void
     {
         $client = $this->requireUserClient();
+        $partnerClient = $this->credentials()->hasOAuthClientCredentials()
+            ? $this->requireApplicationClient()
+            : $client;
 
         /** @var list<array{0: string, 1: callable(): ApiResponse}> $probes */
         $probes = [
             ['POST /account/settings/advanced', static fn (): ApiResponse => $client->account()->saveAdvancedSettings([])],
             ['POST /account/settings/notification', static fn (): ApiResponse => $client->account()->saveNotificationSettings([])],
             ['PUT /account/settings/printing', static fn (): ApiResponse => $client->account()->savePrintingSettings([])],
-            ['POST /account/members/permissions', static fn (): ApiResponse => $client->account()->updateMembersPermissions([])],
+            ['POST /account/members/permissions', static fn (): ApiResponse => $client->account()->updateMembersPermissions(['emails' => ['sandbox-probe@example.com'], 'operationType' => 'add'])],
             ['POST /account/switch-company', static fn (): ApiResponse => $client->account()->switchCompany(['company_id' => 999999999])],
-            ['POST /account/register-partner-subaccount', static fn (): ApiResponse => $client->account()->registerPartnerSubaccount([])],
+            ['POST /account/register-partner-subaccount', static fn (): ApiResponse => $partnerClient->account()->registerPartnerSubaccount(['email' => 'sandbox-probe@example.com', 'partner' => 'sandbox'])],
         ];
         foreach ($probes as [$label, $call]) {
             $this->probeEndpoint($label, $call);
@@ -35,12 +38,12 @@ final class SandboxAccountSweepTest extends SandboxTestCase
         try {
             $this->probeEndpoint(
                 'POST /account/members/invite',
-                static fn (): ApiResponse => $client->account()->inviteMember(['email' => $email]),
+                static fn (): ApiResponse => $client->account()->inviteMember(['emails' => [$email]]),
             );
         } finally {
             $this->probeEndpoint(
                 'DELETE /account/members/invite',
-                static fn (): ApiResponse => $client->account()->cancelMemberInvite(['email' => $email]),
+                static fn (): ApiResponse => $client->account()->cancelMemberInvite(['emails' => [$email]]),
             );
         }
     }
@@ -54,7 +57,7 @@ final class SandboxAccountSweepTest extends SandboxTestCase
             ['GET webhook resend-command', fn (): ApiResponse => $client->account()->getWebhookResendCommand($this->generateUuidV4())],
             ['PUT webhook resend-command', fn (): ApiResponse => $client->account()->resendWebhookCommand($this->generateUuidV4(), [])],
             ['GET webhook check-command', fn (): ApiResponse => $client->account()->getWebhookCheckCommand($this->generateUuidV4())],
-            ['PUT webhook check-command', fn (): ApiResponse => $client->account()->checkWebhookCommand($this->generateUuidV4(), [])],
+            ['PUT webhook check-command', fn (): ApiResponse => $client->account()->checkWebhookCommand($this->generateUuidV4(), ['webhookUrl' => 'https://example.com/hook', 'webhookToken' => 'probe', 'webhookFormat' => 'json'])],
         ];
         foreach ($probes as [$label, $call]) {
             $this->probeEndpoint($label, $call);
@@ -100,20 +103,22 @@ final class SandboxAccountSweepTest extends SandboxTestCase
         } finally {
             $this->probeEndpoint(
                 'DELETE /account/mass-packages-templates',
-                static fn (): ApiResponse => $client->account()->deleteMassPackageTemplates(['ids' => [999999999]]),
+                static fn (): ApiResponse => $client->account()->deleteMassPackageTemplates(['templates_ids' => [999999999]]),
             );
         }
     }
 
     public function testSsoCommandEndpointsProbe(): void
     {
-        $client = $this->requireUserClient();
+        $client = $this->credentials()->hasOAuthClientCredentials()
+            ? $this->requireApplicationClient()
+            : $this->requireUserClient();
 
         /** @var list<array{0: string, 1: callable(): ApiResponse}> $probes */
         $probes = [
             ['GET register-sso/salesbar', fn (): ApiResponse => $client->account()->getRegisterSsoSalesbarCommand($this->generateUuidV4())],
-            ['PUT register-sso/salesbar', fn (): ApiResponse => $client->account()->registerSsoSalesbarCommand($this->generateUuidV4(), ['token' => 'sandbox-probe'])],
-            ['PUT register-sso/wza', fn (): ApiResponse => $client->account()->registerSsoWzaCommand($this->generateUuidV4(), ['token' => 'sandbox-probe'])],
+            ['PUT register-sso/salesbar', fn (): ApiResponse => $client->account()->registerSsoSalesbarCommand($this->generateUuidV4(), ['id' => '1', 'access_token' => 'sandbox-probe'])],
+            ['PUT register-sso/wza', fn (): ApiResponse => $client->account()->registerSsoWzaCommand($this->generateUuidV4(), ['id' => 1, 'access_token' => 'sandbox-probe', 'expires' => '2026-12-31T00:00:00+00:00', 'refresh_token' => 'sandbox-probe'])],
         ];
         foreach ($probes as [$label, $call]) {
             $this->probeEndpoint($label, $call);
@@ -126,11 +131,13 @@ final class SandboxAccountSweepTest extends SandboxTestCase
 
         $this->probeEndpoint(
             'PUT /packages/print-documents-using-application/{uuid}',
-            fn (): ApiResponse => $client->printing()->printDocumentsUsingApplication($this->generateUuidV4(), []),
-        );
-        $this->probeEndpoint(
-            'DELETE /account/printers',
-            static fn (): ApiResponse => $client->printing()->deletePrinters(),
+            fn (): ApiResponse => $client->printing()->printDocumentsUsingApplication($this->generateUuidV4(), [
+                'packages_ids' => [999999999],
+                'documents_type' => 'all',
+                'documents_format' => 'pdfa6',
+                'printer' => 'probe',
+                'ignore_packages_without_documents' => true,
+            ]),
         );
     }
 
@@ -138,7 +145,7 @@ final class SandboxAccountSweepTest extends SandboxTestCase
     {
         if (!$this->credentials()->enableDestructive) {
             self::markTestSkipped(
-                'Pominięto destrukcyjne endpointy konta (sessions/logout/delete account): '
+                'Pominięto destrukcyjne endpointy konta (printers/sessions/logout/delete account): '
                 . 'ustaw FURGONETKA_SANDBOX_ENABLE_DESTRUCTIVE=true w .env.sandbox '
                 . 'tylko na jednorazowym koncie Sandbox.',
             );
@@ -146,6 +153,10 @@ final class SandboxAccountSweepTest extends SandboxTestCase
 
         $client = $this->requireUserClient();
 
+        $this->probeEndpoint(
+            'DELETE /account/printers',
+            static fn (): ApiResponse => $client->printing()->deletePrinters(),
+        );
         $this->probeEndpoint(
             'DELETE /account/sessions',
             static fn (): ApiResponse => $client->account()->deleteSessions(['mode' => 'all_without_current']),
