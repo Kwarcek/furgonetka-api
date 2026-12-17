@@ -84,6 +84,19 @@ final class ConfigAndAuthTest extends TestCase
         $config = new FurgonetkaConfig(tokenProvider: $callback);
         self::assertSame('dynamic-1', $config->resolveAccessToken());
         self::assertSame('dynamic-2', $config->resolveAccessToken());
+
+        $withStaticToken = $config->withAccessToken('override-token');
+        self::assertSame('override-token', $withStaticToken->resolveAccessToken());
+        self::assertNull($withStaticToken->tokenProvider);
+
+        $withNewEnv = $config->withEnvironment(Environment::Sandbox);
+        self::assertSame(Environment::Sandbox, $withNewEnv->environment);
+        self::assertSame($callback, $withNewEnv->tokenProvider);
+
+        $withNewProvider = $withStaticToken
+            ->withAccessToken(null)
+            ->withTokenProvider(new StaticTokenProvider('switched'));
+        self::assertSame('switched', $withNewProvider->resolveAccessToken());
     }
 
     public function testReturnsSummaryHmacSignatureMatchesOfficialConcatenationOrder(): void

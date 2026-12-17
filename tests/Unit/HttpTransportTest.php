@@ -319,4 +319,31 @@ final class HttpTransportTest extends TestCase
         $badLimit = $transport->request('DELETE', '/packages/1');
         self::assertNull($badLimit->rateLimit->limit);
     }
+
+    public function testMultipartHeaderValuesStripCrLfAndEscapeQuotes(): void
+    {
+        $mock = new MockHttpClient()->pushJson(['ok' => true]);
+        $psr17 = new Psr17Factory();
+        $transport = new HttpTransport($mock, $psr17, $psr17, new FurgonetkaConfig(accessToken: 'jwt'));
+
+        $transport->multipart(
+            'POST',
+            '/file-command/test-uuid',
+            fields: [
+                "meta\r\nX-Meta" => 'value',
+            ],
+            files: [
+                "field\"\r\nInjected: bad" => new MultipartFile(
+                    filename: "evil\"\r\nX-Test: 1.pdf",
+                    contents: '%PDF',
+                    contentType: "application/pdf\r\nX-Header: injected",
+                ),
+            ],
+        );
+
+        $body = (string) $mock->lastRequest()->getBody();
+        self::assertStringContainsString('name="metaX-Meta"', $body);
+        self::assertStringContainsString('name="field\"Injected: bad"; filename="evil\"X-Test: 1.pdf"', $body);
+        self::assertStringContainsString("Content-Type: application/pdfX-Header: injected\r\n\r\n%PDF", $body);
+    }
 }

@@ -482,6 +482,51 @@ final class RestDtoTest extends TestCase
         self::assertEquals(['service_id' => 1], $this->decodeLastBody($mock));
     }
 
+    public function testPointOnlyPackageAddressAndPriceCalculationWithoutServiceId(): void
+    {
+        $pointAddress = PackageAddress::fromArray([
+            'name' => 'Jan Odbiorca',
+            'service' => 'inpost',
+            'point' => 'WAW01M',
+            'country_code' => 'PL',
+        ]);
+        self::assertNull($pointAddress->street);
+        self::assertNull($pointAddress->postcode);
+        self::assertNull($pointAddress->city);
+        self::assertSame('WAW01M', $pointAddress->point);
+
+        $partialAddress = PackageAddress::fromArray(['name' => 'Jan Nadawca'], requireAddressFields: false);
+        self::assertSame('Jan Nadawca', $partialAddress->name);
+        self::assertNull($partialAddress->street);
+
+        $priceWithoutServiceId = CalculatePriceRequest::fromArray([
+            'package' => [
+                'pickup' => ['postcode' => '00-001', 'country_code' => 'PL'],
+                'receiver' => ['postcode' => '80-300', 'country_code' => 'PL'],
+                'parcels' => [
+                    ['width' => 10, 'depth' => 20, 'height' => 15, 'weight' => 1.5],
+                ],
+            ],
+            'services' => ['service_id' => [1, 2]],
+        ]);
+        self::assertInstanceOf(UpdatePackageRequest::class, $priceWithoutServiceId->package);
+        $serialized = $priceWithoutServiceId->jsonSerialize();
+        self::assertIsArray($serialized['package']);
+        self::assertArrayNotHasKey('service_id', $serialized['package']);
+        self::assertSame(['service_id' => [1, 2]], $serialized['services']);
+
+        $directUpdatePrice = new CalculatePriceRequest(
+            package: UpdatePackageRequest::fromArray(
+                ['pickup' => ['postcode' => '00-001']],
+                requireAddressFields: false,
+            ),
+            services: ['dpd'],
+        );
+        $directSerialized = $directUpdatePrice->jsonSerialize();
+        self::assertIsArray($directSerialized['services']);
+        self::assertSame(['dpd'], $directSerialized['services']['service']);
+    }
+
     /**
      * @return array<string, mixed>
      */

@@ -12,8 +12,11 @@ use Kwarcek\FurgonetkaApi\Enum\LabelPageFormat;
 use Kwarcek\FurgonetkaApi\Enum\UniversalCourierService;
 use Kwarcek\FurgonetkaApi\Exception\ApiException;
 use Kwarcek\FurgonetkaApi\Exception\AuthenticationException;
+use Kwarcek\FurgonetkaApi\Exception\GoneException;
 use Kwarcek\FurgonetkaApi\Exception\NotFoundException;
+use Kwarcek\FurgonetkaApi\Exception\RateLimitException;
 use Kwarcek\FurgonetkaApi\Exception\TransportException;
+use Kwarcek\FurgonetkaApi\Exception\ValidationException;
 use Kwarcek\FurgonetkaApi\FurgonetkaClient;
 use Kwarcek\FurgonetkaApi\OAuth\OAuthClient;
 use Kwarcek\FurgonetkaApi\Tests\Support\MockHttpClient;
@@ -282,10 +285,22 @@ final class EndToEndWorkflowsTest extends TestCase
             ->withHeader('Authorization', 'shop-secret-token');
         self::assertSame(404, $router->handle($unknownRouteReq)->getStatusCode());
 
+        $boundaryBypassReq = $psr17->createRequest('GET', 'https://myshop.example.com/api/furgonetka-extra/orders')
+            ->withHeader('Authorization', 'shop-secret-token');
+        self::assertSame(404, $router->handle($boundaryBypassReq)->getStatusCode());
+
+        $listJsonReq = $psr17->createRequest('POST', 'https://myshop.example.com/api/furgonetka/orders')
+            ->withHeader('Authorization', 'shop-secret-token')
+            ->withBody($psr17->createStream('[1,2,3]'));
+        self::assertSame(400, $router->handle($listJsonReq)->getStatusCode());
+
         $netErr = new MockNetworkException('Network down');
         $errMock = new MockHttpClient()
             ->pushRaw('null', 200, ['Content-Type' => 'application/json'])
+            ->pushRaw('Validation error', 400)
             ->pushRaw('', 401)
+            ->pushRaw('Gone', 410)
+            ->pushRaw('Too Many Requests', 429, ['X-RateLimit-Retry-After' => '30'])
             ->pushRaw('Server error', 500)
             ->pushException($netErr);
 
@@ -294,9 +309,31 @@ final class EndToEndWorkflowsTest extends TestCase
 
         try {
             $errClient->getOrders();
+            self::fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            self::assertSame(400, $e->statusCode);
+        }
+
+        try {
+            $errClient->getOrders();
             self::fail('Expected AuthenticationException');
         } catch (AuthenticationException $e) {
             self::assertSame(401, $e->statusCode);
+        }
+
+        try {
+            $errClient->getOrders();
+            self::fail('Expected GoneException');
+        } catch (GoneException $e) {
+            self::assertSame(410, $e->statusCode);
+        }
+
+        try {
+            $errClient->getOrders();
+            self::fail('Expected RateLimitException');
+        } catch (RateLimitException $e) {
+            self::assertSame(429, $e->statusCode);
+            self::assertSame(30, $e->retryAfter());
         }
 
         try {
