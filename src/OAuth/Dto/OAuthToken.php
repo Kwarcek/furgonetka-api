@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Kwarcek\FurgonetkaApi\OAuth\Dto;
 
 use DateTimeImmutable;
+use SensitiveParameter;
 
 final readonly class OAuthToken
 {
     public function __construct(
         public string $tokenType,
         public int $expiresIn,
+        #[SensitiveParameter]
         public string $accessToken,
+        #[SensitiveParameter]
         public ?string $refreshToken = null,
         public DateTimeImmutable $issuedAt = new DateTimeImmutable(),
     ) {

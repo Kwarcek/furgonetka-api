@@ -6,8 +6,11 @@ namespace Kwarcek\FurgonetkaApi\UniversalIntegration;
 
 use Kwarcek\FurgonetkaApi\Exception\ApiException;
 use Kwarcek\FurgonetkaApi\Exception\AuthenticationException;
+use Kwarcek\FurgonetkaApi\Exception\GoneException;
 use Kwarcek\FurgonetkaApi\Exception\NotFoundException;
+use Kwarcek\FurgonetkaApi\Exception\RateLimitException;
 use Kwarcek\FurgonetkaApi\Exception\TransportException;
+use Kwarcek\FurgonetkaApi\Exception\ValidationException;
 use Kwarcek\FurgonetkaApi\Http\QueryString;
 use Kwarcek\FurgonetkaApi\Http\RateLimitInfo;
 use Kwarcek\FurgonetkaApi\UniversalIntegration\Dto\AddOrderIn;
@@ -123,8 +126,11 @@ final readonly class UniversalIntegrationClient
             $rate = RateLimitInfo::fromResponse($response);
 
             throw match ($status) {
+                400 => new ValidationException('Universal Integration validation error.', 400, $raw, $rate),
                 401 => new AuthenticationException('Unauthorized Universal Integration request.', 401, $raw, $rate),
                 404 => new NotFoundException('Universal Integration resource not found.', 404, $raw, $rate),
+                410 => new GoneException('Universal Integration resource gone.', 410, $raw, $rate),
+                429 => new RateLimitException('Universal Integration rate limit exceeded.', 429, $raw, $rate),
                 default => new ApiException("Universal Integration HTTP {$status} error.", $status, $raw, $rate),
             };
         }

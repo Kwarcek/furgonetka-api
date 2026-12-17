@@ -60,11 +60,42 @@ final readonly class FurgonetkaConfig
         return (string) $this->companyId;
     }
 
+    /**
+     * Clears any configured TokenProviderInterface so the explicit static access token takes precedence.
+     */
     public function withAccessToken(#[SensitiveParameter] ?string $accessToken): self
     {
         return new self(
             environment: $this->environment,
             accessToken: $accessToken,
+            applicationToken: $this->applicationToken,
+            companyId: $this->companyId,
+            language: $this->language,
+            baseUriOverride: $this->baseUriOverride,
+            webBaseUriOverride: $this->webBaseUriOverride,
+        );
+    }
+
+    public function withEnvironment(Environment $environment): self
+    {
+        return new self(
+            environment: $environment,
+            accessToken: $this->accessToken,
+            tokenProvider: $this->tokenProvider,
+            applicationToken: $this->applicationToken,
+            companyId: $this->companyId,
+            language: $this->language,
+            baseUriOverride: $this->baseUriOverride,
+            webBaseUriOverride: $this->webBaseUriOverride,
+        );
+    }
+
+    public function withTokenProvider(?TokenProviderInterface $tokenProvider): self
+    {
+        return new self(
+            environment: $this->environment,
+            accessToken: $this->accessToken,
+            tokenProvider: $tokenProvider,
             applicationToken: $this->applicationToken,
             companyId: $this->companyId,
             language: $this->language,

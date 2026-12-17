@@ -109,7 +109,10 @@ final readonly class UniversalIntegrationRouter
 
     private function stripBasePath(string $path): string
     {
-        if ($this->basePath !== '' && str_starts_with($path, $this->basePath)) {
+        if (
+            $this->basePath !== ''
+            && ($path === $this->basePath || str_starts_with($path, $this->basePath . '/'))
+        ) {
             $rest = substr($path, strlen($this->basePath));
 
             return $rest === '' ? '/' : $rest;
@@ -126,7 +129,7 @@ final readonly class UniversalIntegrationRouter
     {
         $raw = (string) $request->getBody();
         $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-        if (!is_array($decoded)) {
+        if (!is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
             throw new InvalidArgumentException('Expected JSON object payload.');
         }
 

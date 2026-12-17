@@ -94,7 +94,7 @@ final readonly class HttpTransport
         $this->flattenMultipartFields($fields, '', $flatFields);
 
         foreach ($flatFields as [$fieldName, $fieldValue]) {
-            $escapedName = str_replace('"', '\"', $fieldName);
+            $escapedName = $this->escapeMultipartParam($fieldName);
             $chunks[] = "--{$boundary}\r\n"
                 . "Content-Disposition: form-data; name=\"{$escapedName}\"\r\n\r\n"
                 . "{$fieldValue}\r\n";
@@ -328,12 +328,23 @@ final readonly class HttpTransport
 
     private function buildFilePart(string $boundary, string $fieldName, MultipartFile $file): string
     {
-        $escapedName = str_replace('"', '\"', $fieldName);
-        $escapedFilename = str_replace('"', '\"', $file->filename);
+        $escapedName = $this->escapeMultipartParam($fieldName);
+        $escapedFilename = $this->escapeMultipartParam($file->filename);
+        $contentType = $this->sanitizeHeaderValue($file->contentType);
 
         return "--{$boundary}\r\n"
             . "Content-Disposition: form-data; name=\"{$escapedName}\"; filename=\"{$escapedFilename}\"\r\n"
-            . "Content-Type: {$file->contentType}\r\n\r\n"
+            . "Content-Type: {$contentType}\r\n\r\n"
             . "{$file->contents}\r\n";
+    }
+
+    private function escapeMultipartParam(string $value): string
+    {
+        return str_replace(["\r", "\n", '"'], ['', '', '\"'], $value);
+    }
+
+    private function sanitizeHeaderValue(string $value): string
+    {
+        return str_replace(["\r", "\n"], '', $value);
     }
 }
