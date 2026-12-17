@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FurgonetkaExamples\Support;
 
 use Nyholm\Psr7\Factory\Psr17Factory;
+use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -22,7 +23,7 @@ final readonly class CurlHttpClient implements ClientInterface
     {
         $handle = curl_init((string) $request->getUri());
         if ($handle === false) {
-            throw new RuntimeException('Failed to initialize cURL handle.');
+            throw $this->clientException('Failed to initialize cURL handle.');
         }
 
         /** @var array<string, list<string>> $responseHeaders */
@@ -75,12 +76,10 @@ final readonly class CurlHttpClient implements ClientInterface
         if (!is_string($rawResponse)) {
             $error = curl_error($handle);
             $errno = curl_errno($handle);
-            curl_close($handle);
-            throw new RuntimeException("cURL error ({$errno}): {$error}");
+            throw $this->clientException("cURL error ({$errno}): {$error}");
         }
 
         $statusCode = curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-        curl_close($handle);
 
         $response = $this->psr17Factory
             ->createResponse($statusCode > 0 ? $statusCode : 500)
@@ -94,5 +93,11 @@ final readonly class CurlHttpClient implements ClientInterface
         }
 
         return $response;
+    }
+
+    private function clientException(string $message): ClientExceptionInterface
+    {
+        return new class ($message) extends RuntimeException implements ClientExceptionInterface {
+        };
     }
 }

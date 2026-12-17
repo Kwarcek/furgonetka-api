@@ -15,13 +15,13 @@ try {
     $entry = new AddressBookEntryRequest(
         company: 'Example ' . $tag,
         name: 'Jan Example',
+        email: 'jan.' . $tag . '@example.com',
         street: 'Marszałkowska 10',
         buildingNumber: '10',
         flatNumber: '5',
         postcode: '00-001',
         city: 'Warszawa',
         countryCode: 'PL',
-        email: 'jan.' . $tag . '@example.com',
         phone: '500100200',
     );
 
@@ -42,7 +42,10 @@ try {
     exampleSay('validateAddressBookEntry (DTO): OK');
 
     $created = $client->account()->addAddressBookEntry($entry)->toArray();
-    $entryId = (int) ($created['id'] ?? $created['address_id'] ?? 0);
+    $rawEntryId = $created['id'] ?? $created['address_id'] ?? null;
+    $entryId = is_int($rawEntryId)
+        ? $rawEntryId
+        : (is_string($rawEntryId) && ctype_digit($rawEntryId) ? (int) $rawEntryId : 0);
     if ($entryId === 0) {
         throw new RuntimeException('No address-book id in create response: ' . json_encode($created));
     }
@@ -99,7 +102,7 @@ try {
     }
 
     try {
-        $client->account()->deleteMassPackageTemplates(['ids' => [999999999]]);
+        $client->account()->deleteMassPackageTemplates(['templates_ids' => [999999999]]);
         exampleSay('deleteMassPackageTemplates: OK');
     } catch (ApiException $e) {
         exampleSay('deleteMassPackageTemplates: HTTP ' . $e->statusCode . ' (expected for unknown ids)');

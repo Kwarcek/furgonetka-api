@@ -6,10 +6,11 @@ require_once __DIR__ . '/bootstrap.php';
 
 use Kwarcek\FurgonetkaApi\Auth\CallbackTokenProvider;
 use Kwarcek\FurgonetkaApi\Auth\StaticTokenProvider;
-use Kwarcek\FurgonetkaApi\Config\Environment;
 use Kwarcek\FurgonetkaApi\Config\FurgonetkaConfig;
 use Kwarcek\FurgonetkaApi\Enum\Language;
 use Kwarcek\FurgonetkaApi\FurgonetkaClient;
+use Kwarcek\FurgonetkaApi\OAuth\Dto\OAuthToken;
+use Kwarcek\FurgonetkaApi\OAuth\OAuthClient;
 
 try {
     $psr17 = examplePsr17Factory();
@@ -37,7 +38,9 @@ try {
         && exampleEnv('FURGONETKA_SANDBOX_CLIENT_SECRET') !== null
         ? exampleOAuthClient()
         : null;
-    $storedRefreshToken = exampleEnv('FURGONETKA_SANDBOX_REFRESH_TOKEN');
+    /** @var OAuthToken|null $cachedToken */
+    $cachedToken = null;
+    $currentRefreshToken = exampleEnv('FURGONETKA_SANDBOX_REFRESH_TOKEN');
     $refreshingClient = new FurgonetkaClient(
         httpClient: $httpClient,
         requestFactory: $psr17,
@@ -45,11 +48,17 @@ try {
         config: new FurgonetkaConfig(
             environment: $environment,
             tokenProvider: new CallbackTokenProvider(
-                static function () use ($oauth, $storedRefreshToken): ?string {
-                    if ($oauth === null || $storedRefreshToken === null) {
+                static function () use ($oauth, &$cachedToken, &$currentRefreshToken): ?string {
+                    if (!$oauth instanceof OAuthClient || $currentRefreshToken === null) {
                         return exampleEnv('FURGONETKA_SANDBOX_ACCESS_TOKEN');
                     }
-                    return $oauth->refreshToken($storedRefreshToken)->accessToken;
+                    if ($cachedToken instanceof OAuthToken && !$cachedToken->isExpired(leewaySeconds: 60)) {
+                        return $cachedToken->accessToken;
+                    }
+                    $cachedToken = $oauth->refreshToken($currentRefreshToken);
+                    $currentRefreshToken = $cachedToken->refreshToken ?? $currentRefreshToken;
+
+                    return $cachedToken->accessToken;
                 },
             ),
         ),
@@ -66,12 +75,25 @@ try {
     exampleSay('Resolved base URL: ' . $englishClient->config()->apiBaseUrl());
     exampleSay('Transport config environment: ' . $englishClient->transport()->config()->environment->value);
 
-    foreach ([
-        'account', 'partner', 'carriers', 'packages', 'configuration', 'auctions',
-        'pudo', 'parcelLockers', 'queue', 'ecommerceMap', 'ecommerceReturns',
-        'files', 'points', 'printing', 'regulations', 'payments',
-    ] as $accessor) {
-        $resource = $refreshingClient->{$accessor}();
+    $resources = [
+        'account' => $refreshingClient->account(),
+        'partner' => $refreshingClient->partner(),
+        'carriers' => $refreshingClient->carriers(),
+        'packages' => $refreshingClient->packages(),
+        'configuration' => $refreshingClient->configuration(),
+        'auctions' => $refreshingClient->auctions(),
+        'pudo' => $refreshingClient->pudo(),
+        'parcelLockers' => $refreshingClient->parcelLockers(),
+        'queue' => $refreshingClient->queue(),
+        'ecommerceMap' => $refreshingClient->ecommerceMap(),
+        'ecommerceReturns' => $refreshingClient->ecommerceReturns(),
+        'files' => $refreshingClient->files(),
+        'points' => $refreshingClient->points(),
+        'printing' => $refreshingClient->printing(),
+        'regulations' => $refreshingClient->regulations(),
+        'payments' => $refreshingClient->payments(),
+    ];
+    foreach ($resources as $accessor => $resource) {
         exampleSay("Accessor {$accessor}(): " . $resource::class);
     }
 

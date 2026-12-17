@@ -15,18 +15,23 @@ use Kwarcek\FurgonetkaApi\Enum\PackageDetailsType;
 use Kwarcek\FurgonetkaApi\Enum\PackageListType;
 use Kwarcek\FurgonetkaApi\Enum\PackageType;
 use Kwarcek\FurgonetkaApi\Exception\ApiException;
+use Kwarcek\FurgonetkaApi\Http\ApiResponse;
 
 try {
     $client = exampleClient();
 
     $services = $client->account()->getServices()->toArray();
-    $serviceId = (int) (exampleEnv('EXAMPLE_SERVICE_ID') ?? 0);
-    foreach (($services['services'] ?? $services) as $service) {
-        if (!is_array($service) || !isset($service['id'])) {
+    $serviceList = isset($services['services']) && is_array($services['services'])
+        ? $services['services']
+        : $services;
+    $envServiceId = exampleEnv('EXAMPLE_SERVICE_ID');
+    $serviceId = $envServiceId !== null && ctype_digit($envServiceId) ? (int) $envServiceId : 0;
+    foreach ($serviceList as $service) {
+        if (!is_array($service) || !isset($service['id']) || !is_int($service['id'])) {
             continue;
         }
         if (($service['service'] ?? null) === 'dpd' || $serviceId === 0) {
-            $serviceId = (int) $service['id'];
+            $serviceId = $service['id'];
             if (($service['service'] ?? null) === 'dpd') {
                 break;
             }
@@ -42,8 +47,8 @@ try {
         city: 'Warszawa',
         name: 'Jan Nadawca',
         countryCode: 'PL',
-        phone: '500100200',
         email: 'nadawca@example.com',
+        phone: '500100200',
     );
     $receiver = new PackageAddress(
         street: 'Długa 10',
@@ -51,8 +56,8 @@ try {
         city: 'Gdańsk',
         name: 'Anna Odbiorca',
         countryCode: 'PL',
-        phone: '600200300',
         email: 'odbiorca@example.com',
+        phone: '600200300',
     );
     $parcels = [new Parcel(width: 20, depth: 30, height: 15, weight: 2.5, description: 'Książki')];
 
@@ -61,8 +66,8 @@ try {
         pickup: $pickup,
         receiver: $receiver,
         parcels: $parcels,
-        type: PackageType::Package,
         userReferenceNumber: 'EXAMPLE-' . substr(bin2hex(random_bytes(3)), 0, 6),
+        type: PackageType::Package,
     );
 
     $pricing = $client->packages()->calculatePrice(
@@ -76,7 +81,10 @@ try {
     exampleSay('validatePackage: OK');
 
     $created = $client->packages()->createPackage($packageRequest)->toArray();
-    $packageId = (int) ($created['package_id'] ?? $created['id'] ?? 0);
+    $rawPackageId = $created['package_id'] ?? $created['id'] ?? null;
+    $packageId = is_int($rawPackageId)
+        ? $rawPackageId
+        : (is_string($rawPackageId) && ctype_digit($rawPackageId) ? (int) $rawPackageId : 0);
     if ($packageId === 0) {
         throw new RuntimeException('API did not return a package id: ' . json_encode($created));
     }
@@ -108,15 +116,35 @@ try {
         $tracking = $client->packages()->getTracking($packageId);
         exampleSay('getTracking: HTTP ' . $tracking->statusCode);
 
-        foreach ([
-            'editTrackedPackage' => fn () => $client->packages()->editTrackedPackage($packageId, ['name' => 'Example']),
-            'addPackageToTracking' => fn () => $client->packages()->addPackageToTracking(['package_no' => 'EXAMPLE123', 'service' => 'dpd']),
-            'simulateTracking' => fn () => $client->packages()->simulateTracking(['package_id' => $packageId, 'tracking_state' => 'delivered']),
-            'calculateReaddressingPrice' => fn () => $client->packages()->calculateReaddressingPrice(['package_id' => $packageId]),
-            'calculateReturnPrice' => fn () => $client->packages()->calculateReturnPrice(['package_id' => $packageId]),
-            'returnPackageCommand' => fn () => $client->packages()->returnPackageCommand(exampleUuid(), ['package_id' => $packageId]),
-            'sendEmail' => fn () => $client->packages()->sendEmail(['packages_ids' => [$packageId]]),
-        ] as $label => $call) {
+        $packageActionCalls = [
+            'editTrackedPackage' => fn (): ApiResponse => $client->packages()->editTrackedPackage(
+                $packageId,
+                ['name' => 'Example'],
+            ),
+            'addPackageToTracking' => fn (): ApiResponse => $client->packages()->addPackageToTracking([
+                'package_no' => 'EXAMPLE123',
+                'service' => 'dpd',
+            ]),
+            'simulateTracking' => fn (): ApiResponse => $client->packages()->simulateTracking([
+                'packages_id' => $packageId,
+                'tracking_state' => 'delivered',
+            ]),
+            'calculateReaddressingPrice' => fn (): ApiResponse => $client->packages()->calculateReaddressingPrice([
+                'packageId' => (string) $packageId,
+                'receiver' => ['city' => 'Gdańsk'],
+            ]),
+            'calculateReturnPrice' => fn (): ApiResponse => $client->packages()->calculateReturnPrice([
+                'packageId' => $packageId,
+            ]),
+            'returnPackageCommand' => fn (): ApiResponse => $client->packages()->returnPackageCommand(
+                exampleUuid(),
+                ['packageId' => (string) $packageId],
+            ),
+            'sendEmail' => fn (): ApiResponse => $client->packages()->sendEmail([
+                'packages' => [['id' => $packageId]],
+            ]),
+        ];
+        foreach ($packageActionCalls as $label => $call) {
             try {
                 $call();
                 exampleSay($label . ': OK');
@@ -127,11 +155,20 @@ try {
 
         try {
             $linkData = $client->packages()->createSendToMeLink([
-                'service_id' => $serviceId,
                 'receiver' => $receiver->toArray(),
             ])->toArray();
-            $sendToMeData = $linkData['send_to_me_data'] ?? $linkData['data'] ?? null;
-            if (is_string($sendToMeData) && $sendToMeData !== '') {
+            $url = isset($linkData['url']) && is_string($linkData['url']) ? $linkData['url'] : null;
+            $sendToMeData = null;
+            if ($url !== null) {
+                $queryString = parse_url($url, PHP_URL_QUERY);
+                if (is_string($queryString)) {
+                    parse_str($queryString, $queryParams);
+                    if (isset($queryParams['sendToMeData']) && is_string($queryParams['sendToMeData'])) {
+                        $sendToMeData = $queryParams['sendToMeData'];
+                    }
+                }
+            }
+            if ($sendToMeData !== null && $sendToMeData !== '') {
                 $qr = $client->packages()->getSendToMeQrCode($sendToMeData);
                 exampleSay('getSendToMeQrCode: HTTP ' . $qr->statusCode . ', ' . strlen($qr->rawBody) . ' bytes');
             }
@@ -149,7 +186,7 @@ try {
             exampleSay('getLabel: skipped until ordered (HTTP ' . $e->statusCode . ')');
         }
 
-        $secondId = (int) (($created2 = $client->packages()->createPackage(
+        $created2 = $client->packages()->createPackage(
             new CreatePackageRequest(
                 serviceId: $serviceId,
                 pickup: $pickup,
@@ -157,11 +194,15 @@ try {
                 parcels: $parcels,
                 type: PackageType::Package,
             ),
-        )->toArray())['package_id'] ?? 0);
+        )->toArray();
+        $rawSecondId = $created2['package_id'] ?? $created2['id'] ?? null;
+        $secondId = is_int($rawSecondId)
+            ? $rawSecondId
+            : (is_string($rawSecondId) && ctype_digit($rawSecondId) ? (int) $rawSecondId : 0);
         if ($secondId > 0) {
-            $client->packages()->markAsCancelled(['packages_ids' => [$secondId]]);
+            $client->packages()->markAsCancelled(['packages' => [['id' => $secondId]]]);
             exampleSay('markAsCancelled: OK for package ' . $secondId);
-            $client->packages()->deletePackages(['packages_ids' => [$secondId]]);
+            $client->packages()->deletePackages(['packages' => [['id' => $secondId]]]);
             exampleSay('deletePackages (mass): OK');
         }
     } finally {

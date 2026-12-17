@@ -34,12 +34,16 @@ try {
     $packageNo = exampleEnv('EXAMPLE_PUDO_PACKAGE_NO') ?? 'SANDBOX-PROBE-000';
     $accessCode = exampleEnv('EXAMPLE_PUDO_ACCESS_CODE') ?? '000000';
 
-    foreach ([
-        'listInventory' => fn () => $pudo->listInventory(['target' => 'all'], ApiVersion::V2),
-        'getPackageByAccessCode' => fn () => $pudo->getPackageByAccessCode($accessCode),
-        'archivePackage' => fn () => $pudo->archivePackage($packageNo),
-        'addPackagesReasons' => fn () => $pudo->addPackagesReasons([]),
-    ] as $label => $call) {
+    $pudoCalls = [
+        'listInventory' => static fn (): ApiResponse => $pudo->listInventory(
+            ['filters' => ['target' => 'all']],
+            ApiVersion::V2,
+        ),
+        'getPackageByAccessCode' => static fn (): ApiResponse => $pudo->getPackageByAccessCode($accessCode),
+        'archivePackage' => static fn (): ApiResponse => $pudo->archivePackage($packageNo),
+        'addPackagesReasons' => static fn (): ApiResponse => $pudo->addPackagesReasons(['packages_reasons' => []]),
+    ];
+    foreach ($pudoCalls as $label => $call) {
         try {
             $response = $call();
             exampleSay($label . ': HTTP ' . $response->statusCode);
@@ -48,15 +52,16 @@ try {
         }
     }
 
-    /**
-     * @param callable(string): ApiResponse $put
-     * @param callable(string): ApiResponse $get
-     */
-    $demoPudoCommand = static function (string $label, callable $put, callable $get) use ($pudo): void {
+    $demoPudoCommand = static function (string $label, callable $put, callable $get): void {
         $uuid = exampleUuid();
         try {
             $put($uuid);
-            examplePollCommand(static fn (): ApiResponse => $get($uuid), $label);
+            examplePollCommand(static function () use ($get, $uuid): ApiResponse {
+                $response = $get($uuid);
+                assert($response instanceof ApiResponse);
+
+                return $response;
+            }, $label);
         } catch (ApiException $e) {
             exampleSay($label . ': HTTP ' . $e->statusCode . ' (requires a PUDO account/package)');
         }
@@ -64,7 +69,11 @@ try {
 
     $demoPudoCommand(
         'collection',
-        fn (string $uuid): ApiResponse => $pudo->putCollectionCommand($packageNo, $uuid, ['confirmation_type' => 'none']),
+        fn (string $uuid): ApiResponse => $pudo->putCollectionCommand(
+            $packageNo,
+            $uuid,
+            ['confirmation_type' => 'none'],
+        ),
         fn (string $uuid): ApiResponse => $pudo->getCollectionCommand($packageNo, $uuid),
     );
     $demoPudoCommand(
@@ -79,12 +88,17 @@ try {
     );
     $demoPudoCommand(
         'resend access code',
-        fn (string $uuid): ApiResponse => $pudo->putResendDispatchAccessCodeCommand($packageNo, $uuid, ['package_no' => $packageNo], '500100200'),
+        fn (string $uuid): ApiResponse => $pudo->putResendDispatchAccessCodeCommand(
+            $packageNo,
+            $uuid,
+            ['package_no' => $packageNo],
+            '500100200',
+        ),
         fn (string $uuid): ApiResponse => $pudo->getResendDispatchAccessCodeCommand($packageNo, $uuid),
     );
     $demoPudoCommand(
         'prepare storage',
-        fn (string $uuid): ApiResponse => $pudo->putPrepareStoragePackageCommand($uuid, ['provider' => 'dpd']),
+        fn (string $uuid): ApiResponse => $pudo->putPrepareStoragePackageCommand($uuid, ['provider' => 'dhl']),
         fn (string $uuid): ApiResponse => $pudo->getPrepareStoragePackageCommand($uuid),
     );
     $demoPudoCommand(
@@ -94,7 +108,7 @@ try {
     );
     $demoPudoCommand(
         'training mode',
-        fn (string $uuid): ApiResponse => $pudo->putTrainingModeCommand($uuid, ['enabled' => true]),
+        fn (string $uuid): ApiResponse => $pudo->putTrainingModeCommand($uuid, ['enable' => true]),
         fn (string $uuid): ApiResponse => $pudo->getTrainingModeCommand($uuid),
     );
 

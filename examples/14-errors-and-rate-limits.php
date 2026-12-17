@@ -16,6 +16,9 @@ use Kwarcek\FurgonetkaApi\Exception\TransportException;
 use Kwarcek\FurgonetkaApi\Exception\ValidationException;
 use Kwarcek\FurgonetkaApi\Http\ApiResponse;
 
+/**
+ * @param callable(): ApiResponse $call
+ */
 function attempt(string $label, callable $call): void
 {
     try {
@@ -29,11 +32,11 @@ function attempt(string $label, callable $call): void
         if ($e->errors === []) {
             exampleSay($label . ': validation failed: ' . $e->getMessage());
         }
-    } catch (AuthenticationException $e) {
+    } catch (AuthenticationException) {
         exampleSay($label . ': authentication failed — refresh/recreate the token');
-    } catch (NotFoundException $e) {
+    } catch (NotFoundException) {
         exampleSay($label . ': resource not found (HTTP 404)');
-    } catch (GoneException $e) {
+    } catch (GoneException) {
         exampleSay($label . ': resource gone (HTTP 410)');
     } catch (RateLimitException $e) {
         exampleSay($label . ': rate limited, retry after ' . ($e->retryAfter() ?? 60) . 's');
@@ -87,7 +90,10 @@ try {
         $attempts = 0;
         while (true) {
             try {
-                return $call();
+                $response = $call();
+                assert($response instanceof ApiResponse);
+
+                return $response;
             } catch (RateLimitException $e) {
                 if (++$attempts >= 3) {
                     throw $e;

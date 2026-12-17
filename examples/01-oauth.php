@@ -40,7 +40,11 @@ try {
             exampleSay('Password grant OK, expires in ' . $token->expiresIn . 's');
         } catch (TwoFactorRequiredException $challenge) {
             $twoFactorCode = exampleEnv('EXAMPLE_2FA_CODE')
-                ?? throw new RuntimeException('Account requires 2FA: set EXAMPLE_2FA_CODE.');
+                ?? throw new RuntimeException(
+                    'Account requires 2FA: set EXAMPLE_2FA_CODE.',
+                    $challenge->getCode(),
+                    $challenge,
+                );
             $token = $oauth->verifyTwoFactor(
                 uuid: $challenge->uuid,
                 identifier: $username,
@@ -62,7 +66,11 @@ try {
 
     exampleSay('01-oauth.php finished');
 } catch (OAuthException $e) {
-    exampleFailed($e);
+    fwrite(
+        STDERR,
+        sprintf("OAuth error (%s): %s\n", $e->oauthError ?? 'unknown', $e->getMessage()),
+    );
+    exit(1);
 } catch (Throwable $e) {
     exampleFailed($e);
 }

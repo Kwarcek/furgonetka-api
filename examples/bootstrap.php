@@ -101,8 +101,12 @@ function examplePsr17Factory(): Psr17Factory
 
 function exampleHttpClient(): ClientInterface
 {
-    if (class_exists(\GuzzleHttp\Client::class)) {
-        return new \GuzzleHttp\Client(['timeout' => 30]);
+    $guzzleClass = 'GuzzleHttp\\Client';
+    if (class_exists($guzzleClass)) {
+        $guzzle = new $guzzleClass(['timeout' => 30]);
+        if ($guzzle instanceof ClientInterface) {
+            return $guzzle;
+        }
     }
 
     return new CurlHttpClient(examplePsr17Factory());
@@ -162,18 +166,20 @@ function exampleUuid(): string
 
 /**
  * @param callable(): ApiResponse $poll
- * @return array<string, mixed>
+ * @return array<int|string, mixed>
  */
 function examplePollCommand(callable $poll, string $label = 'command', int $maxAttempts = 30): array
 {
     $response = $poll();
     for ($attempt = 1; $attempt < $maxAttempts; $attempt++) {
         $data = $response->toArray();
-        $status = isset($data['status']) && is_string($data['status'])
-            ? CommandStatus::tryFrom($data['status'])
-            : null;
+        $rawStatus = isset($data['status']) && is_string($data['status']) ? $data['status'] : null;
+        $status = $rawStatus !== null ? CommandStatus::tryFrom($rawStatus) : null;
         if ($status !== CommandStatus::Queueing && $status !== CommandStatus::Running) {
-            exampleSay("{$label}: finished with status " . ($data['status'] ?? ('HTTP ' . $response->statusCode)));
+            exampleSay(
+                "{$label}: finished with status "
+                . ($rawStatus ?? ('HTTP ' . $response->statusCode)),
+            );
 
             return $data;
         }

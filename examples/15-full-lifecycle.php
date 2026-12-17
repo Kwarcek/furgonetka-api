@@ -23,8 +23,11 @@ try {
     $client = exampleClient();
 
     $services = $client->account()->getServices()->toArray();
+    $serviceList = isset($services['services']) && is_array($services['services'])
+        ? $services['services']
+        : $services;
     $serviceId = 0;
-    foreach (($services['services'] ?? $services) as $service) {
+    foreach ($serviceList as $service) {
         if (is_array($service) && isset($service['id']) && is_int($service['id'])) {
             $serviceId = $service['id'];
             if (($service['service'] ?? null) === 'dpd') {
@@ -44,8 +47,8 @@ try {
             city: 'Warszawa',
             name: 'Jan Nadawca',
             countryCode: 'PL',
-            phone: '500100200',
             email: 'nadawca@example.com',
+            phone: '500100200',
         ),
         receiver: new PackageAddress(
             street: 'Długa 10',
@@ -53,12 +56,12 @@ try {
             city: 'Gdańsk',
             name: 'Anna Odbiorca',
             countryCode: 'PL',
-            phone: '600200300',
             email: 'odbiorca@example.com',
+            phone: '600200300',
         ),
         parcels: [new Parcel(width: 20, depth: 30, height: 15, weight: 2.5, description: 'Książki')],
-        type: PackageType::Package,
         userReferenceNumber: 'LIFECYCLE-' . substr(bin2hex(random_bytes(3)), 0, 6),
+        type: PackageType::Package,
     );
 
     $client->packages()->calculatePrice(
@@ -69,11 +72,18 @@ try {
     exampleSay('Priced and validated with service ' . $serviceId);
 
     $created = $client->packages()->createPackage($request)->toArray();
-    $packageId = (int) ($created['package_id'] ?? $created['id'] ?? 0);
+    $rawPackageId = $created['package_id'] ?? $created['id'] ?? null;
+    $packageId = is_int($rawPackageId)
+        ? $rawPackageId
+        : (is_string($rawPackageId) && ctype_digit($rawPackageId) ? (int) $rawPackageId : 0);
     if ($packageId === 0) {
         throw new RuntimeException('API did not return a package id.');
     }
-    exampleSay('Created waiting package ' . $packageId . ' (reuse it in 04-package-commands.php via EXAMPLE_PACKAGE_ID)');
+    exampleSay(
+        'Created waiting package '
+        . $packageId
+        . ' (reuse it in 04-package-commands.php via EXAMPLE_PACKAGE_ID)',
+    );
 
     try {
         $orderUuid = exampleUuid();
@@ -103,7 +113,7 @@ try {
         exampleSay('Label saved to ' . $labelPath);
 
         exampleSay('Tracking: HTTP ' . $client->packages()->getTracking($packageId)->statusCode);
-        $protocol = $client->packages()->generateProtocol(['packages_ids' => [$packageId]]);
+        $protocol = $client->packages()->generateProtocol(['packages' => [['id' => $packageId]]]);
         exampleSay('Protocol generated: HTTP ' . $protocol->statusCode);
     } finally {
         try {

@@ -18,7 +18,8 @@ try {
     try {
         $created = $client->payments()->createPayment([
             'amount' => 100.0,
-            'currency' => 'PLN',
+            'channel' => 1,
+            'return_url' => 'https://example.com/payment-return',
         ])->toArray();
         foreach (['payment_id', 'id'] as $key) {
             if (isset($created[$key]) && is_numeric($created[$key])) {
@@ -37,7 +38,10 @@ try {
     }
 
     $channelsData = $client->payments()->getChannels()->toArray();
-    $firstChannel = $channelsData['channels'][0] ?? null;
+    $channelsList = isset($channelsData['channels']) && is_array($channelsData['channels'])
+        ? $channelsData['channels']
+        : [];
+    $firstChannel = $channelsList[0] ?? null;
     $channelId = is_array($firstChannel) && isset($firstChannel['id']) && is_int($firstChannel['id'])
         ? $firstChannel['id']
         : 1;
@@ -48,7 +52,10 @@ try {
     exampleSay('getRegulations: ' . json_encode(array_keys($regulations)) . '');
 
     if ((exampleEnv('EXAMPLE_ACCEPT_REGULATIONS') ?? 'false') !== 'true') {
-        exampleSay('acceptRegulations skipped (show changes to the user first; set EXAMPLE_ACCEPT_REGULATIONS=true to run)');
+        exampleSay(
+            'acceptRegulations skipped (show changes to the user first; '
+            . 'set EXAMPLE_ACCEPT_REGULATIONS=true to run)',
+        );
     } else {
         $client->regulations()->acceptRegulations([
             'regulations' => $unaccepted['regulations'] ?? $unaccepted,
@@ -60,7 +67,8 @@ try {
     $commandUuid = exampleUuid();
     try {
         $client->partner()->registerPartnerCommand($partner, $commandUuid, [
-            'email' => exampleEnv('EXAMPLE_PARTNER_EMAIL') ?? 'partner@example.com',
+            'email' => exampleEnv('EXAMPLE_PARTNER_EMAIL') ?? 'partner+nodata@example.com',
+            'identifier' => exampleEnv('EXAMPLE_PARTNER_IDENTIFIER') ?? 'example-partner',
         ]);
         examplePollCommand(
             static fn (): ApiResponse => $client->partner()->getRegisterPartnerCommand($partner, $commandUuid),

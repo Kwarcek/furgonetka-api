@@ -3,77 +3,18 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/support/ExampleShopHandler.php';
 
+use FurgonetkaExamples\Support\ExampleShopHandler;
 use Kwarcek\FurgonetkaApi\Enum\UniversalCourierService;
 use Kwarcek\FurgonetkaApi\UniversalIntegration\Dto\AddOrderIn;
 use Kwarcek\FurgonetkaApi\UniversalIntegration\Dto\AddPaymentIn;
-use Kwarcek\FurgonetkaApi\UniversalIntegration\Dto\OrderOut;
 use Kwarcek\FurgonetkaApi\UniversalIntegration\Dto\ShippingAddress;
+use Kwarcek\FurgonetkaApi\UniversalIntegration\Dto\TrackingDetails;
 use Kwarcek\FurgonetkaApi\UniversalIntegration\Dto\TrackingNumberIn;
 use Kwarcek\FurgonetkaApi\UniversalIntegration\UniversalIntegrationClient;
-use Kwarcek\FurgonetkaApi\UniversalIntegration\UniversalIntegrationHandlerInterface;
-use Kwarcek\FurgonetkaApi\UniversalIntegration\UniversalIntegrationOrderNotFoundException;
 use Kwarcek\FurgonetkaApi\UniversalIntegration\UniversalIntegrationRouter;
-
-final class ExampleShopHandler implements UniversalIntegrationHandlerInterface
-{
-    /** @var array<string, OrderOut> */
-    private array $orders = [];
-
-    /** @var array<string, string> */
-    private array $trackingNumbers = [];
-
-    public function getOrders(?string $datetime = null, ?int $limit = null): array
-    {
-        $orders = array_values($this->orders);
-
-        return $limit === null ? $orders : array_slice($orders, 0, $limit);
-    }
-
-    public function addOrder(AddOrderIn $order): OrderOut
-    {
-        $shipping = $order->shippingAddress ?? new ShippingAddress(
-            street: 'Polna 1',
-            city: 'Warszawa',
-            postcode: '00-001',
-            countryCode: 'PL',
-            phone: '500100200',
-            email: 'klient@example.com',
-        );
-
-        $created = new OrderOut(
-            sourceOrderId: $order->cartId ?? 'EXAMPLE-1',
-            datetimeOrder: $order->datetimeOrder ?? date('Y-m-d\TH:i:s'),
-            totalPrice: 100.0,
-            totalPaid: 0.0,
-            codAmount: $order->codAmount ?? 0.0,
-            shippingAddress: $shipping,
-            products: [],
-            service: $order->service ?? UniversalCourierService::Dpd,
-            status: 'paid',
-        );
-        $this->orders[$created->sourceOrderId] = $created;
-
-        return $created;
-    }
-
-    public function addPayment(string $sourceOrderId, AddPaymentIn $payment): void
-    {
-        if (!isset($this->orders[$sourceOrderId])) {
-            throw new UniversalIntegrationOrderNotFoundException($sourceOrderId);
-        }
-        exampleSay('Payment recorded for ' . $sourceOrderId . ': ' . $payment->paymentStatus);
-    }
-
-    public function addTrackingNumber(string $id, TrackingNumberIn $trackingNumber): void
-    {
-        if (!isset($this->orders[$id])) {
-            throw new UniversalIntegrationOrderNotFoundException($id);
-        }
-        $this->trackingNumbers[$id] = $trackingNumber->tracking->number;
-        exampleSay('Tracking number for ' . $id . ': ' . $trackingNumber->tracking->number);
-    }
-}
+use Psr\Http\Message\RequestInterface;
 
 try {
     $token = exampleEnv('EXAMPLE_UNIVERSAL_TOKEN') ?? 'example-integration-secret';
@@ -87,7 +28,14 @@ try {
         basePath: '/api/furgonetka',
     );
 
-    $jsonRequest = static function (string $method, string $uri, array $payload = []) use ($psr17, $token) {
+    $jsonRequest = static function (
+        string $method,
+        string $uri,
+        array $payload = [],
+    ) use (
+        $psr17,
+        $token,
+    ): RequestInterface {
         $request = $psr17->createRequest($method, $uri)
             ->withHeader('Authorization', $token)
             ->withHeader('Content-Type', 'application/json');
@@ -167,7 +115,7 @@ try {
             paidAmount: 10.0,
         ));
         $shopClient->addTrackingNumber($createdOrder->sourceOrderId, new TrackingNumberIn(
-            tracking: new \Kwarcek\FurgonetkaApi\UniversalIntegration\Dto\TrackingDetails(
+            tracking: new TrackingDetails(
                 number: '987654321',
                 courierService: UniversalCourierService::Inpost,
             ),

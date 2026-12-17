@@ -41,7 +41,10 @@ try {
     );
 
     try {
-        $cancelQuietly('cancelOrderCommand', fn (): ApiResponse => $client->packages()->cancelOrderCommand(exampleUuid()));
+        $cancelQuietly(
+            'cancelOrderCommand',
+            fn (): ApiResponse => $client->packages()->cancelOrderCommand(exampleUuid()),
+        );
     } catch (ApiException $e) {
         exampleSay('cancelOrderCommand on unknown UUID: HTTP ' . $e->statusCode . ' (expected)');
     }
@@ -58,7 +61,10 @@ try {
         static fn (): ApiResponse => $client->packages()->getCreatePackageCommand($createUuid),
         'create-package',
     );
-    $cancelQuietly('cancelCreatePackageCommand', fn (): ApiResponse => $client->packages()->cancelCreatePackageCommand(exampleUuid()));
+    $cancelQuietly(
+        'cancelCreatePackageCommand',
+        fn (): ApiResponse => $client->packages()->cancelCreatePackageCommand(exampleUuid()),
+    );
 
     $cancelUuid = exampleUuid();
     $client->packages()->putCancelCommand($cancelUuid, ['packages' => [['id' => $packageId]]]);
@@ -66,15 +72,21 @@ try {
         static fn (): ApiResponse => $client->packages()->getCancelCommand($cancelUuid),
         'cancel',
     );
-    $cancelQuietly('cancelCancelCommand', fn (): ApiResponse => $client->packages()->cancelCancelCommand(exampleUuid()));
+    $cancelQuietly(
+        'cancelCancelCommand',
+        fn (): ApiResponse => $client->packages()->cancelCancelCommand(exampleUuid()),
+    );
 
     $revalidateUuid = exampleUuid();
-    $client->packages()->putRevalidateCommand($revalidateUuid, ['packages_ids' => [$packageId]]);
+    $client->packages()->putRevalidateCommand($revalidateUuid, ['packages' => [['id' => $packageId]]]);
     examplePollCommand(
         static fn (): ApiResponse => $client->packages()->getRevalidateCommand($revalidateUuid),
         'revalidate',
     );
-    $cancelQuietly('cancelRevalidateCommand', fn (): ApiResponse => $client->packages()->cancelRevalidateCommand(exampleUuid()));
+    $cancelQuietly(
+        'cancelRevalidateCommand',
+        fn (): ApiResponse => $client->packages()->cancelRevalidateCommand(exampleUuid()),
+    );
 
     $trackingUuid = exampleUuid();
     $client->packages()->putAddPackageToTrackingCommand($trackingUuid, [
@@ -85,7 +97,10 @@ try {
         static fn (): ApiResponse => $client->packages()->getAddPackageToTrackingCommand($trackingUuid),
         'add-to-tracking',
     );
-    $cancelQuietly('cancelAddPackageToTrackingCommand', fn (): ApiResponse => $client->packages()->cancelAddPackageToTrackingCommand(exampleUuid()));
+    $cancelQuietly(
+        'cancelAddPackageToTrackingCommand',
+        fn (): ApiResponse => $client->packages()->cancelAddPackageToTrackingCommand(exampleUuid()),
+    );
 
     $csvUuid = exampleUuid();
     $client->packages()->putCsvCommand($csvUuid, ['range' => 'today']);
@@ -93,15 +108,24 @@ try {
         static fn (): ApiResponse => $client->packages()->getCsvCommand($csvUuid),
         'csv',
     );
-    $cancelQuietly('cancelCsvCommand', fn (): ApiResponse => $client->packages()->cancelCsvCommand(exampleUuid()));
+    $cancelQuietly(
+        'cancelCsvCommand',
+        fn (): ApiResponse => $client->packages()->cancelCsvCommand(exampleUuid()),
+    );
 
     $documentsUuid = exampleUuid();
-    $client->packages()->putDocumentsCommand($documentsUuid, ['packages_ids' => [$packageId]]);
+    $client->packages()->putDocumentsCommand($documentsUuid, [
+        'packages' => [['id' => $packageId]],
+        'documents_types' => ['labels'],
+    ]);
     examplePollCommand(
         static fn (): ApiResponse => $client->packages()->getDocumentsCommand($documentsUuid),
         'documents',
     );
-    $cancelQuietly('cancelDocumentsCommand', fn (): ApiResponse => $client->packages()->cancelDocumentsCommand(exampleUuid()));
+    $cancelQuietly(
+        'cancelDocumentsCommand',
+        fn (): ApiResponse => $client->packages()->cancelDocumentsCommand(exampleUuid()),
+    );
 
     $pickupUuid = exampleUuid();
     $client->packages()->putPickupCommand($pickupUuid, ['packages' => [['id' => $packageId]]]);
@@ -109,15 +133,25 @@ try {
         static fn (): ApiResponse => $client->packages()->getPickupCommand($pickupUuid),
         'pickup',
     );
-    $cancelQuietly('cancelPickupCommand', fn (): ApiResponse => $client->packages()->cancelPickupCommand(exampleUuid()));
+    $cancelQuietly(
+        'cancelPickupCommand',
+        fn (): ApiResponse => $client->packages()->cancelPickupCommand(exampleUuid()),
+    );
 
     $readdressingUuid = exampleUuid();
-    $client->packages()->putReaddressingCommand($readdressingUuid, ['package_id' => $packageId]);
+    $client->packages()->putReaddressingCommand($readdressingUuid, [
+        'packageId' => (string) $packageId,
+        'service' => 'dpd',
+        'receiver' => ['city' => 'Gdańsk'],
+    ]);
     examplePollCommand(
         static fn (): ApiResponse => $client->packages()->getReaddressingCommand($readdressingUuid),
         'readdressing',
     );
-    $cancelQuietly('cancelReaddressingCommand', fn (): ApiResponse => $client->packages()->cancelReaddressingCommand(exampleUuid()));
+    $cancelQuietly(
+        'cancelReaddressingCommand',
+        fn (): ApiResponse => $client->packages()->cancelReaddressingCommand(exampleUuid()),
+    );
 
     $hsUuid = exampleUuid();
     $client->packages()->putHsCodesAutocompleteCommand($hsUuid, ['service' => 'meest']);

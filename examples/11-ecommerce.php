@@ -15,7 +15,7 @@ try {
 
     try {
         $registered = $client->ecommerceMap()->registerClient([
-            'domains' => [$domain],
+            'urls' => [$domain],
         ])->toArray();
         foreach (['uuid', 'client_uuid', 'id'] as $key) {
             if (isset($registered[$key]) && is_string($registered[$key])) {
@@ -37,7 +37,7 @@ try {
             exampleSay('regenerateClientKey: OK (distribute the new key to the shop)');
 
             $client->ecommerceMap()->updateClientDomains($clientUuid, [
-                'domains' => [$domain, 'www.' . $domain],
+                'urls' => [$domain, 'www.' . $domain],
             ]);
             exampleSay('updateClientDomains: OK');
         } catch (ApiException $e) {
